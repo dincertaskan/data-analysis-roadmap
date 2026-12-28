@@ -1,0 +1,12 @@
+# Sanal ortam
+.venv/
+
+# Büyük veri setleri (GitHub 100 MB sınırı nedeniyle eklemeyelim)
+01-data-analysis/data/*.csv
+
+# Jupyter geçici dosyaları
+.ipynb_checkpoints/
+
+# Python önbellek dosyaları
+__pycache__/
+*.pyc
