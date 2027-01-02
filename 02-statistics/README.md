@@ -1,17 +1,19 @@
 # 02 - Statistics: Olist Verisiyle İstatistiksel Analiz
 
-Bu klasör, 9 aylık Veri Bilimi ve Yapay Zekâ yol haritasının ikinci aşaması olan **istatistik** çalışmalarını içerir. `01-data-analysis` aşamasında geç teslim edilen siparişlerin daha düşük puan aldığı görülmüştü. Burada bu farkın rastlantıyla açıklanıp açıklanamayacağı, ne kadar büyük olduğu ve ne kadar kesin tahmin edildiği inceleniyor.
+Bu klasör, 9 aylık Veri Bilimi ve Yapay Zekâ yol haritasının ikinci aşaması olan **istatistik** çalışmalarını içerir. `01-data-analysis` aşamasında geç teslim edilen siparişlerin daha düşük puan aldığı görülmüştü. Burada bu farkın rastlantıyla açıklanıp açıklanamayacağı, ne kadar büyük olduğu, ne kadar kesin tahmin edildiği ve başka etkenler hesaba katıldığında geçerliliğini koruyup korumadığı inceleniyor.
 
-İlk üç notebook Kaggle'daki **Brazilian E-Commerce Public Dataset by Olist** verisini, dördüncüsü simüle edilmiş veriyi kullanır.
+`04_ab_testing.ipynb` simüle edilmiş veriyi, diğer notebook'lar Kaggle'daki **Brazilian E-Commerce Public Dataset by Olist** verisini kullanır.
 
 ## Özet
 
 | Notebook | Soru | Yöntem | Sonuç |
 |---|---|---|---|
 | `01_hypothesis_testing.ipynb` | Geç teslim edilen siparişler farklı puan alıyor mu? | Welch t-testi, Mann-Whitney U, Cohen's d | Evet, ortalama 2,02 puan daha düşük |
-| `02_chi_square_test.ipynb` | Gecikme oranı eyalete göre değişiyor mu? | Ki-kare bağımsızlık testi | Evet, en yüksek oran AL eyaletinde (%21,41) |
+| `02_chi_square_test.ipynb` | Gecikme oranı eyalete göre değişiyor mu? | Ki-kare bağımsızlık testi, Cramér's V | Evet, ama ilişki zayıf (V = 0,136) |
 | `03_confidence_intervals.ipynb` | Puan farkını ne kadar kesin biliyoruz? | %95 güven aralığı | Fark 1,98 ile 2,06 puan arasında |
 | `04_ab_testing.ipynb` | Yeni tasarım dönüşümü değiştiriyor mu? | Güç analizi, iki oran z-testi | Evet, 1,56 puanlık artış (simülasyon) |
+| `05_bootstrap.ipynb` | Medyan teslimat süresini ne kadar kesin biliyoruz? | Bootstrap güven aralığı | Medyan 10,22 gün [10,18, 10,26] |
+| `06_regression.ipynb` | Diğer etkenler sabitken gecikme puanı ne kadar düşürüyor? | Çoklu doğrusal regresyon, sıralı lojistik regresyon | 2,0 puan, kontrollerle neredeyse hiç değişmiyor |
 
 ## Veri hazırlığı
 
@@ -69,7 +71,8 @@ Bu klasör, 9 aylık Veri Bilimi ve Yapay Zekâ yol haritasının ikinci aşamas
   | CE | 1.279 | %13,76 |
 
   * RJ'nin oranı (%12,11) bu eyaletlerden düşüktür, ancak 12.350 siparişle geç kalan sipariş sayısı (1.495) çok daha yüksektir.
-* **Sonuç ve İş Açısından Yorum:** H₀ reddedilir, gecikme oranı eyaletlere göre değişir. Oranı yüksek eyaletlerde tahmini teslimat süreleri gözden geçirilebilir. Daha çok müşteriyi etkilemek için ise RJ'ye öncelik verilebilir. Test, farkın nedenini göstermez.
+  * **Etki büyüklüğü:** Cramér's V = **0,136**'dır. Yaygın eşiklere göre (0,1 küçük, 0,3 orta, 0,5 büyük) ilişki **zayıftır**. p-değerinin çok küçük olmasında örneklemin büyüklüğü (96.470 sipariş) etkilidir.
+* **Sonuç ve İş Açısından Yorum:** H₀ reddedilir, gecikme oranı eyaletlere göre değişir, ancak eyalet gecikmeyi tek başına güçlü biçimde açıklamaz. Oranı yüksek eyaletlerde tahmini teslimat süreleri gözden geçirilebilir. Daha çok müşteriyi etkilemek için ise RJ'ye öncelik verilebilir. Test, farkın nedenini göstermez.
 
 ---
 
@@ -117,17 +120,65 @@ Bu klasör, 9 aylık Veri Bilimi ve Yapay Zekâ yol haritasının ikinci aşamas
 
 ---
 
+## 5. `05_bootstrap.ipynb` — Medyan Teslimat Süresini Ne Kadar Kesin Biliyoruz?
+
+* **Amaç:** Teslimat süresinin medyanı için güven aralığı hesaplamak. Medyanın standart hatası için ortalamadaki gibi basit bir formül yoktur.
+* **Kullanılan Veri Setleri:** `olist_orders_dataset.csv`, `olist_customers_dataset.csv`.
+* **Neden Bu Yöntem?** **Bootstrap**, örneklemden yerine koyarak çok sayıda yeni örneklem çeker ve istatistiği her birinde yeniden hesaplar. Bu yöntem dağılımla ilgili bir varsayım gerektirmez. Teslimat süreleri sağa çarpık olduğu için bu önemlidir.
+* **Yapılan İşlemler:**
+  * Tek bir yeniden örneklemin yapısı incelendi: Her yeniden örneklemde siparişlerin yaklaşık %63,2'si yer alır, kalan %36,8'i (≈ 1/e) seçilmez.
+  * B = 5.000 tekrarla medyan için yüzdelik (percentile) güven aralığı hesaplandı.
+  * Yöntem, ortalama için t formülüyle karşılaştırılarak doğrulandı.
+  * Zamanında ve geç teslimat arasındaki medyan fark ile 27 eyaletin medyanı için aralıklar hesaplandı. Sonuçlar `scipy.stats.bootstrap` ile karşılaştırıldı.
+* **Bulgular:**
+
+  | Ölçüm | Tahmin | %95 bootstrap aralığı |
+  |---|---|---|
+  | Medyan teslimat süresi | 10,22 gün | [10,18, 10,26] |
+  | Ortalama teslimat süresi | 12,56 gün | [12,50, 12,62] (t formülüyle aynı) |
+  | Zamanında teslimat medyanı | 9,81 gün | [9,75, 9,86] |
+  | Geç teslimat medyanı | 31,25 gün | [31,02, 31,78] |
+  | Fark (geç − zamanında) | 21,44 gün | [21,21, 21,97] |
+
+  * Medyanın aralığı (2,1 saat) ortalamanınkinden (2,9 saat) daha dardır, çünkü medyan uç değerlerden daha az etkilenir.
+  * Aralık genişliği sipariş sayısı azaldıkça artar: SP'de (40.494 sipariş) aralık [7,18, 7,25], RR'de (41 sipariş) [18,04, 30,11] gündür.
+* **Sonuç ve İş Açısından Yorum:** "Siparişlerin yarısı yaklaşık 10 gün içinde teslim edilir" ifadesi güvenle kullanılabilir. Geç kalan bir sipariş, medyanda yaklaşık 3 haftalık ek bekleme anlamına gelir. Az siparişli kuzey eyaletlerinde aralıklar örtüştüğü için kararlar eyalet sıralamasına değil, bölge bazında değerlendirmeye dayandırılmalıdır.
+
+---
+
+## 6. `06_regression.ipynb` — Diğer Etkenler Sabitken Gecikmenin Puana Etkisi
+
+* **Amaç:** Önceki notebook'larda bulunan 2 puanlık farkın eyalet, fiyat, kargo ücreti ve ürün sayısı gibi etkenlerden kaynaklanıp kaynaklanmadığını test etmek.
+* **Kullanılan Veri Setleri:** `olist_orders_dataset.csv`, `olist_order_reviews_dataset.csv`, `olist_order_items_dataset.csv`, `olist_customers_dataset.csv`.
+* **Neden Bu Yöntemler?**
+  * **Çoklu doğrusal regresyon (OLS)**, diğer değişkenler sabitken her değişkenin etkisini tahmin eder. Kontrol değişkenleri adım adım eklenerek gecikme katsayısının nasıl değiştiği izlendi. Standart hatalar, varyansın gruplara göre değişmesine dayanıklı **HC3** yöntemiyle hesaplandı.
+  * Fiyat ve kargo ücreti sağa çarpık olduğu için logaritmaları kullanıldı.
+  * **Sıralı lojistik regresyon (ordered logit)** puanı 1–5 arası sıralı bir kategori olarak ele alır ve her puanın olasılığını tahmin eder. Doğrusal regresyonun "puanlar arası farklar eşittir" varsayımını gerektirmez.
+* **Bulgular:**
+
+  | Model | Gecikme katsayısı | %95 GA | R² |
+  |---|---|---|---|
+  | Yalnızca gecikme | −2,021 | [−2,061, −1,982] | 0,154 |
+  | + Eyalet | −1,997 | [−2,037, −1,958] | 0,156 |
+  | + Fiyat ve kargo ücreti | −1,994 | [−2,034, −1,954] | 0,163 |
+  | + Ürün sayısı | −2,005 | [−2,044, −1,965] | 0,174 |
+
+  * **Kontroller katsayıyı neredeyse hiç değiştirmedi.** Bu değişkenler gecikmeyle güçlü biçimde ilişkili olmadığı için gecikmenin etkisini "karıştırmıyorlar".
+  * **Ürün sayısı:** Siparişteki her ek ürün puanı yaklaşık **−0,28** değiştirir. Çok ürünlü siparişler birden fazla satıcıya ve parçalı teslimata bağımlı hale gelir.
+  * **Fiyat ve kargo ücreti:** Kargo ücreti istatistiksel olarak anlamlıdır (p < 0,001), ama iki katına çıksa bile puan yalnızca yaklaşık 0,06 değişir. Fiyatın etkisi sıfıra yakındır. Büyük örneklemde istatistiksel anlamlılık pratik önem anlamına gelmez.
+  * **Eyaletler:** 26 eyaletten 6'sı SP'den anlamlı biçimde farklıdır, en büyük farklar PA (−0,15), BA (−0,13) ve RJ'dedir (−0,11). RJ'nin zamanında gelen siparişleri de daha düşük puan alır.
+  * **Gecikmenin süresi:** 0-9 gün erken gelen siparişlere göre 1-5 gün geç kalanlar **−1,21**, 6 gün ve üzeri geç kalanlar **−2,45**, 10 günden fazla erken gelenler **+0,13** puan alır.
+  * **Sıralı lojistik regresyon:** Gecikmenin odds oranı **0,071**'dir. Yani geç gelen bir siparişin daha yüksek puan alma şansı yaklaşık 14 kat düşer. Tipik bir siparişte en olası puan zamanında teslimatta 5 (%65), geç teslimatta 1'dir (%48). Beklenen puan farkı (−2,00) doğrusal regresyonla aynıdır.
+* **Sonuç ve İş Açısından Yorum:** Gecikmenin puana etkisi, incelenen diğer etkenlerden bağımsız olarak yaklaşık 2 puandır. Gecikme tamamen önlenemese bile 6 günün altında tutulması puan kaybını yaklaşık yarıya indirir. Geç siparişlerin puanları ortalama 2,3 civarında toplanmaz, 1 ile 4-5 arasında kutuplaşır. Bu nedenle "geç siparişlerin yarısı 1 puan alıyor" ifadesi ortalamadan daha bilgilendiricidir.
+
+---
+
 ## Sınırlılıklar
 
-* **İlişki, nedensellik değildir:** Olist verisi gözlemseldir. Ürün kalitesi, satıcı veya teslimat mesafesi gibi etkenler hem gecikmeyi hem de puanı etkiliyor olabilir.
-* **Değerlendirmesi olmayan siparişler:** Puan sonuçları yalnızca değerlendirme yapılan siparişleri temsil eder.
+* **İlişki, nedensellik değildir:** Olist verisi gözlemseldir. Regresyonda eyalet, fiyat, kargo ücreti ve ürün sayısı kontrol edildi, ancak ürün kalitesi, ürün kategorisi ve satıcı gibi etkenler modelde yoktur. Model puandaki değişkenliğin yalnızca %19'unu açıklar.
+* **Değerlendirmesi olmayan siparişler:** Puan sonuçları yalnızca değerlendirme yapılan siparişleri temsil eder. Değerlendirmesi olmayan teslim edilmiş siparişlerde gecikme oranı %23,7'dir, yani genel oranın yaklaşık 3,5 katıdır. Bu nedenle gecikmenin puana etkisi olduğundan küçük tahmin edilmiş olabilir.
 * **Az siparişli eyaletler:** Bu eyaletlerin oranları birkaç siparişle bile belirgin biçimde değişebilir. Örneğin RR'de yalnızca 41 sipariş vardır.
 
 ## Nasıl Çalıştırılır?
 
-1. Kaggle'dan "Brazilian E-Commerce Public Dataset by Olist" veri setini indirip CSV dosyalarını ana dizindeki `data/raw/olist/` klasörüne koyun. Veriler boyutları nedeniyle depoya eklenmemiştir.
-2. Gerekli kütüphaneleri kurun:
-   ```
-   pip install pandas numpy matplotlib seaborn scipy statsmodels jupyter
-   ```
-3. Notebook'ları `notebooks/` klasöründen açıp hücreleri sırayla çalıştırın.
+Kurulum adımları için ana dizindeki [README](../README.md) dosyasına bakın. Notebook'lar `notebooks/` klasöründedir ve numara sırasıyla okunacak şekilde hazırlanmıştır. `06_regression.ipynb` içindeki sıralı lojistik model yaklaşık 1,5 dakikada çalışır.
